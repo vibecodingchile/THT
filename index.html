@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>TR-808 — Pads + 4 Patrones</title>
+  <style>
+    :root{
+      --bg:#0b0b0f;
+      --panel:#14141a;
+      --panel2:#171722;
+      --line:#2b2b3a;
+      --text:#fff;
+      --muted:#9aa;
+      --on:#6cf;
+      --rec:#c33;
+
+      --kick:#ff4d4d;
+      --snare:#ffd84d;
+      --ch:#4dff88;
+      --oh:#4dd2ff;
+    }
+    *{box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;}
+    body{margin:0;background:var(--bg);color:var(--text);}
+    .wrap{max-width:980px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px;}
+
+    .bar{
+      display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;
+      border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:14px;
+    }
+    .title{font-weight:900;font-size:20px;letter-spacing:.5px;}
+    .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;}
+
+    .btn{
+      border:1px solid var(--line);background:#222;color:var(--text);
+      padding:10px 14px;border-radius:14px;font-weight:900;letter-spacing:.6px;
+      cursor:pointer;user-select:none;
+    }
+    .btn:active{transform:scale(.98)}
+    .btn.play{background:#2a6;border-color:#2a6}
+    .btn.stop{background:var(--rec);border-color:var(--rec)}
+
+    .chip{
+      display:flex;align-items:center;gap:8px;border:1px solid var(--line);
+      background:var(--panel2);padding:10px 12px;border-radius:14px;
+    }
+    input[type="number"]{
+      width:90px;border-radius:10px;border:1px solid var(--line);
+      background:#0f0f15;color:var(--text);padding:8px 10px;font-weight:800;
+    }
+    label{color:var(--muted);font-size:12px;font-weight:800;letter-spacing:.4px}
+
+    .grid{
+      border:1px solid var(--line);background:var(--panel);border-radius:16px;
+      padding:14px;display:flex;flex-direction:column;gap:14px;
+    }
+
+    .legend{
+      display:flex;flex-wrap:wrap;gap:10px;align-items:center;
+      padding:10px 12px;border-radius:14px;background:var(--panel2);border:1px solid var(--line);
+    }
+    .dot{width:12px;height:12px;border-radius:999px;display:inline-block;margin-right:8px;}
+    .legendItem{display:flex;align-items:center;color:#cfd3ff;font-weight:800;font-size:12px;letter-spacing:.4px}
+
+    /* Pads grandes y visibles */
+    .pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;}
+    .pad{
+      position:relative;
+      padding:18px 10px;
+      border-radius:18px;
+      font-weight:1000;
+      text-align:center;
+      cursor:pointer; user-select:none;
+      border:2px solid rgba(255,255,255,.12);
+      box-shadow:0 10px 26px rgba(0,0,0,.35);
+      text-transform:uppercase;
+      letter-spacing:1px;
+      color:#0b0b0f;
+      display:flex;flex-direction:column;gap:6px;align-items:center;justify-content:center;
+      min-height:92px;
+      overflow:hidden;
+      transform: translateZ(0);
+    }
+    .pad .sub{font-size:12px;font-weight:900;opacity:.85}
+    .pad:active{transform:translateY(1px) scale(.995)}
+    .pad:focus{outline:3px solid rgba(255,255,255,.35);outline-offset:2px}
+
+    .pad.kick { background: linear-gradient(180deg, rgba(255,77,77,.95), rgba(255,77,77,.65)); }
+    .pad.snare{ background: linear-gradient(180deg, rgba(255,216,77,.95), rgba(255,216,77,.65)); }
+    .pad.ch   { background: linear-gradient(180deg, rgba(77,255,136,.95), rgba(77,255,136,.65)); }
+    .pad.oh   { background: linear-gradient(180deg, rgba(77,210,255,.95), rgba(77,210,255,.65)); }
+
+    /* LED */
+    .led{
+      position:absolute; top:10px; right:10px;
+      width:12px; height:12px; border-radius:999px;
+      background: rgba(0,0,0,.35);
+      border: 1px solid rgba(255,255,255,.25);
+      box-shadow: inset 0 -2px 0 rgba(0,0,0,.25);
+      opacity:.9;
+    }
+    .led.on{
+      background: rgba(255,255,255,.92);
+      box-shadow: 0 0 18px rgba(255,255,255,.75), 0 0 40px rgba(255,255,255,.35);
+      border-color: rgba(255,255,255,.7);
+    }
+
+    /* Flash overlay */
+    .flash{
+      position:absolute; inset:0;
+      background: rgba(255,255,255,.55);
+      opacity:0;
+      pointer-events:none;
+    }
+    .pad.flashOn .flash{ animation: flash .09s ease-out 1; }
+    @keyframes flash{ 0%{opacity:.55} 100%{opacity:0} }
+
+    .banks{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+    .bankRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+    .bankBtn{min-width:44px;text-align:center}
+    .active{background:var(--on);color:#000;border-color:var(--on)}
+    .armed{background:var(--rec);border-color:var(--rec)}
+
+    .mode{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .hint{color:var(--muted);font-size:13px;line-height:1.35}
+
+    .seq{display:flex;flex-direction:column;gap:10px}
+    .track{display:flex;gap:10px;align-items:center}
+    .tlabel{width:70px;color:#ddd;font-weight:900;letter-spacing:.5px}
+
+    .steps{display:grid;grid-template-columns:repeat(16,20px);gap:7px;flex:1;padding:6px 0;}
+    .cell{
+      width:20px;height:20px;border-radius:7px;
+      background:#1b1b25;border:1px solid var(--line);
+      cursor:pointer;
+      box-shadow: inset 0 -2px 0 rgba(0,0,0,.25);
+    }
+    .cell.on{
+      border-color: rgba(255,255,255,.28);
+      box-shadow: 0 8px 18px rgba(0,0,0,.25), inset 0 -2px 0 rgba(0,0,0,.25);
+    }
+    .cell.now{outline:2px solid #fff;outline-offset:2px;transform:scale(1.08);}
+
+    .footer{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+    .small{font-size:12px;color:var(--muted)}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar">
+    <div class="title">TR-808 — Pads + 4 Patrones</div>
+    <div class="controls">
+      <button id="playBtn" class="btn play">PLAY</button>
+
+      <div class="chip">
+        <div style="display:flex;flex-direction:column;gap:2px">
+          <label for="bpm">BPM</label>
+          <input id="bpm" type="number" min="40" max="240" value="120" />
+        </div>
+      </div>
+
+      <div class="chip mode">
+        <label>Modo</label>
+        <button id="modeActive" class="btn">Activo</button>
+        <button id="modeLayer" class="btn">Capas</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div class="legend">
+      <div class="legendItem"><span class="dot" style="background:var(--kick)"></span>KICK</div>
+      <div class="legendItem"><span class="dot" style="background:var(--snare)"></span>SNARE</div>
+      <div class="legendItem"><span class="dot" style="background:var(--ch)"></span>CH</div>
+      <div class="legendItem"><span class="dot" style="background:var(--oh)"></span>OH</div>
+    </div>
+
+    <div class="pads" id="pads"></div>
+
+    <div class="banks">
+      <div class="bankRow">
+        <label style="width:80px">ACTIVE</label>
+        <div id="activeBanks"></div>
+      </div>
+      <div class="bankRow">
+        <label style="width:80px">REC →</label>
+        <div id="armedBanks"></div>
+      </div>
+    </div>
+
+    <div class="seq" id="sequencer"></div>
+
+    <div class="footer">
+      <div class="hint">
+        Toca pasos para programar. Toca pads para sonar.
+        Mientras reproduce, tocar un pad <b>graba en el paso actual</b> en todos los bancos <b>armados</b>.
+      </div>
+      <div class="small">Si no suena, toca una vez la pantalla para habilitar audio.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const STEPS = 16;
+  const BANKS = ["A","B","C","D"];
+  const TRACKS = [
+    { id:"kick",  label:"KICK",  colorVar:"--kick" },
+    { id:"snare", label:"SNARE", colorVar:"--snare" },
+    { id:"ch",    label:"CH",    colorVar:"--ch" },
+    { id:"oh",    label:"OH",    colorVar:"--oh" }
+  ];
+
+  let ctx = null;
+  let isPlaying = false;
+  let step = 0;
+  let timer = null;
+
+  let bpm = 120;
+  let activeBank = "A";
+  let armed = new Set(["A"]);
+  let playMode = "active"; // active | layer
+
+  const banks = {};
+  for (const b of BANKS) {
+    banks[b] = {};
+    for (const t of TRACKS) banks[b][t.id] = Array(STEPS).fill(false);
+  }
+
+  const padEls = new Map(); // trackId -> { rootEl, ledEl }
+
+  function ensureAudio() {
+    if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctx.state === "suspended") ctx.resume();
+  }
+
+  // --- Sonidos simples estilo 808 (sintetizados) ---
+  function playKick() {
+    ensureAudio();
+    const t0 = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(120, t0);
+    osc.frequency.exponentialRampToValueAtTime(45, t0 + 0.08);
+    gain.gain.setValueAtTime(1.0, t0);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t0);
+    osc.stop(t0 + 0.55);
+  }
+
+  function playSnare() {
+    ensureAudio();
+    const t0 = ctx.currentTime;
+
+    const bufferSize = ctx.sampleRate * 0.2;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1) * (1 - i/bufferSize);
+
+    const noise = ctx.createBufferSource();
+    noise.buffer = buffer;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 1200;
+
+    const noiseGain = ctx.createGain();
+    noiseGain.gain.setValueAtTime(0.8, t0);
+    noiseGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+
+    const osc = ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(180, t0);
+
+    const oscGain = ctx.createGain();
+    oscGain.gain.setValueAtTime(0.25, t0);
+    oscGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+
+    noise.connect(hp).connect(noiseGain).connect(ctx.destination);
+    osc.connect(oscGain).connect(ctx.destination);
+
+    noise.start(t0); noise.stop(t0 + 0.2);
+    osc.start(t0);   osc.stop(t0 + 0.2);
+  }
+
+  function playHat(isOpen=false) {
+    ensureAudio();
+    const t0 = ctx.currentTime;
+    const length = isOpen ? 0.35 : 0.08;
+
+    const bufferSize = ctx.sampleRate * length;
+    const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i=0;i<bufferSize;i++) data[i] = (Math.random()*2-1) * 0.7;
+
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+
+    const hp = ctx.createBiquadFilter();
+    hp.type = "highpass";
+    hp.frequency.value = 6000;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(isOpen ? 0.35 : 0.25, t0);
+    gain.gain.exponentialRampToValueAtTime(0.0001, t0 + length);
+
+    src.connect(hp).connect(gain).connect(ctx.destination);
+    src.start(t0); src.stop(t0 + length);
+  }
+
+  const hit = { kick: playKick, snare: playSnare, ch: () => playHat(false), oh: () => playHat(true) };
+
+  function cssVar(name){
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  }
+
+  function flashPad(trackId){
+    const ref = padEls.get(trackId);
+    if (!ref) return;
+    ref.rootEl.classList.remove("flashOn");
+    void ref.rootEl.offsetWidth;
+    ref.rootEl.classList.add("flashOn");
+  }
+  function setLed(trackId, on){
+    const ref = padEls.get(trackId);
+    if (!ref) return;
+    ref.ledEl.classList.toggle("on", !!on);
+  }
+
+  function stepMs() { return Math.max(30, Math.round((60000 / bpm) / 4)); }
+
+  function computeActiveAtStep(trackId, atStep){
+    const banksToCheck = (playMode === "layer") ? BANKS : [activeBank];
+    for (const b of banksToCheck) if (banks[b][trackId][atStep]) return true;
+    return false;
+  }
+
+  function tick() {
+    step = (step + 1) % STEPS;
+
+    for (const t of TRACKS) {
+      const shouldPlay = computeActiveAtStep(t.id, step);
+      setLed(t.id, shouldPlay);
+      if (shouldPlay) { hit[t.id](); flashPad(t.id); }
+    }
+    renderSequencer();
+  }
+
+  function start() {
+    ensureAudio();
+    isPlaying = true;
+    step = 0;
+    renderPlayBtn();
+    renderSequencer();
+    for (const t of TRACKS) setLed(t.id, computeActiveAtStep(t.id, step));
+    timer = setInterval(tick, stepMs());
+  }
+
+  function stop() {
+    isPlaying = false;
+    if (timer) clearInterval(timer);
+    timer = null;
+    step = 0;
+    renderPlayBtn();
+    for (const t of TRACKS) setLed(t.id, false);
+    renderSequencer();
+  }
+
+  function recordHit(trackId) {
+    if (!isPlaying) return;
+    for (const b of armed) banks[b][trackId][step] = true;
+    renderSequencer();
+  }
+
+  const padsEl = document.getElementById("pads");
+  const seqEl = document.getElementById("sequencer");
+  const playBtn = document.getElementById("playBtn");
+  const bpmEl = document.getElementById("bpm");
+  const activeBanksEl = document.getElementById("activeBanks");
+  const armedBanksEl = document.getElementById("armedBanks");
+  const modeActiveBtn = document.getElementById("modeActive");
+  const modeLayerBtn = document.getElementById("modeLayer");
+
+  function renderPlayBtn() {
+    playBtn.textContent = isPlaying ? "STOP" : "PLAY";
+    playBtn.classList.toggle("play", !isPlaying);
+    playBtn.classList.toggle("stop", isPlaying);
+  }
+
+  function renderPads() {
+    padsEl.innerHTML = "";
+    padEls.clear();
+
+    for (const t of TRACKS) {
+      const btn = document.createElement("div");
+      btn.className = `pad ${t.id}`;
+      btn.tabIndex = 0;
+
+      const led = document.createElement("div");
+      led.className = "led";
+
+      const flash = document.createElement("div");
+      flash.className = "flash";
+
+      btn.innerHTML = `<div>${t.label}</div><div class="sub">PAD</div>`;
+      btn.appendChild(led);
+      btn.appendChild(flash);
+
+      padEls.set(t.id, { rootEl: btn, ledEl: led });
+
+      const down = () => {
+        ensureAudio();
+        hit[t.id]();
+        flashPad(t.id);
+        led.classList.add("on");
+        setTimeout(() => led.classList.remove("on"), 90);
+        recordHit(t.id);
+      };
+
+      btn.addEventListener("pointerdown", down);
+      btn.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") down();
+      });
+
+      padsEl.appendChild(btn);
+    }
+  }
+
+  function makeBankButton(text, className, onClick) {
+    const b = document.createElement("button");
+    b.className = `btn bankBtn ${className || ""}`.trim();
+    b.textContent = text;
+    b.addEventListener("click", onClick);
+    return b;
+  }
+
+  function renderBanks() {
+    activeBanksEl.innerHTML = "";
+    armedBanksEl.innerHTML = "";
+
+    for (const b of BANKS) {
+      const activeBtn = makeBankButton(b, (activeBank === b) ? "active" : "", () => {
+        activeBank = b;
+        if (armed.size === 0) armed.add(b);
+        renderBanks();
+        renderSequencer();
+      });
+      activeBanksEl.appendChild(activeBtn);
+
+      const armedBtn = makeBankButton(b, armed.has(b) ? "armed" : "", () => {
+        if (armed.has(b)) armed.delete(b);
+        else armed.add(b);
+        if (armed.size === 0) armed.add(activeBank);
+        renderBanks();
+      });
+      armedBanksEl.appendChild(armedBtn);
+    }
+  }
+
+  function renderMode() {
+    modeActiveBtn.classList.toggle("active", playMode === "active");
+    modeLayerBtn.classList.toggle("active", playMode === "layer");
+  }
+
+  function renderSequencer() {
+    seqEl.innerHTML = "";
+    for (const t of TRACKS) {
+      const row = document.createElement("div");
+      row.className = "track";
+
+      const label = document.createElement("div");
+      label.className = "tlabel";
+      label.textContent = t.label;
+
+      const steps = document.createElement("div");
+      steps.className = "steps";
+
+      const color = cssVar(t.colorVar);
+
+      for (let i=0;i<STEPS;i++) {
+        const cell = document.createElement("div");
+        cell.className = "cell";
+
+        const on = banks[activeBank][t.id][i];
+        if (on) { cell.classList.add("on"); cell.style.background = color; }
+        if (isPlaying && i === step) cell.classList.add("now");
+
+        cell.title = `Banco ${activeBank} • ${t.label} • Paso ${i+1}`;
+
+        cell.addEventListener("click", () => {
+          banks[activeBank][t.id][i] = !banks[activeBank][t.id][i];
+          renderSequencer();
+        });
+
+        steps.appendChild(cell);
+      }
+
+      row.appendChild(label);
+      row.appendChild(steps);
+      seqEl.appendChild(row);
+    }
+  }
+
+  playBtn.addEventListener("click", () => (isPlaying ? stop() : start()));
+
+  bpmEl.addEventListener("change", () => {
+    bpm = Math.min(240, Math.max(40, Number(bpmEl.value || 120)));
+    bpmEl.value = bpm;
+    if (isPlaying) { clearInterval(timer); timer = setInterval(tick, stepMs()); }
+  });
+
+  modeActiveBtn.addEventListener("click", () => {
+    playMode = "active";
+    renderMode();
+    renderSequencer();
+  });
+  modeLayerBtn.addEventListener("click", () => {
+    playMode = "layer";
+    renderMode();
+    renderSequencer();
+  });
+
+  renderPads();
+  renderBanks();
+  renderMode();
+  renderPlayBtn();
+  renderSequencer();
+})();
+</script>
+</body>
+</html>
